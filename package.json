@@ -1,6 +1,7 @@
 {
   "name": "sistem-appkoi",
   "private": true,
+  "homepage": "https://apkoi.web.id/",
   "version": "0.0.0",
   "type": "module",
   "scripts": {

@@ -5,6 +5,7 @@ import path from 'path' // <-- PASTIKAN BARIS INI ADA
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+  base: '/',
   // BLOK DI BAWAH INI ADALAH KUNCI PERBAIKANNYA
   resolve: {
     alias: {
