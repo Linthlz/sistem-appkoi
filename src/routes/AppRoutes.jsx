@@ -21,6 +21,7 @@ import KurikulumPage from "../pages/public/KurikulumPage.jsx";
 import CertificateGalleryPage from "../pages/public/CertificateGalleryPage.jsx";
 import SelayangPandangPage from "../pages/public/SelayangPandangPage.jsx";
 import StrukturOrganisasiPage from "../pages/public/StrukturOrganisasiPage.jsx";
+import JournalList from "../pages/public/JournalList.jsx";
 
 // Auth Pages
 import LoginPage from "../pages/auth/LoginPage.jsx";
@@ -37,14 +38,12 @@ import CurriculumManagement from "../pages/dashboard/CurriculumManagement.jsx";
 import ServicesManagement from "../pages/dashboard/ServicesManagement.jsx"; 
 
 const AppRoutes = () => {
-  const location = useLocation(); // 🧭 Untuk mendeteksi perubahan path agar AnimatePresence bekerja
+  const location = useLocation();
 
   return (
     <>
-      {/* ✅ Memastikan posisi scroll balik ke atas setiap pindah halaman */}
       <ScrollToTop />
       
-      {/* 🌀 AnimatePresence menjaga transisi animasi keluar-masuk antar halaman */}
       <AnimatePresence mode="wait">
         <Routes location={location} key={location.pathname}>
           
@@ -61,6 +60,7 @@ const AppRoutes = () => {
             <Route path="program/workshop" element={<AnimatedPage><WorkshopPage /></AnimatedPage>} />
             <Route path="program/kurikulum" element={<AnimatedPage><KurikulumPage /></AnimatedPage>} />
             <Route path="sertifikat" element={<AnimatedPage><CertificateGalleryPage /></AnimatedPage>} />
+            <Route path="jurnal" element={<AnimatedPage><JournalList /></AnimatedPage>} />
           </Route>
 
           {/* 🔐 AUTH ROUTES */}

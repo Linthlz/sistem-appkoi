@@ -5,7 +5,7 @@ import {
 } from 'recharts';
 import { 
   Users, BookOpen, Newspaper, Award, FileText, 
-  Search, Plus, X, Save, Edit2, Trash2, Calendar, Image as ImageIcon 
+  Search, Plus, X, Save, Edit2, Trash2, Calendar, Image as ImageIcon, BookMarked
 } from 'lucide-react'; 
 import { useAppContext } from '@/hooks/useAppContext';
 
@@ -31,6 +31,10 @@ const Dashboard = () => {
   const [dataSertifikat, setDataSertifikat] = useState([{ id: 2, nama: 'Sertifikat React', periode: '2023', image: null }]);
   const [dataKurikulum, setDataKurikulum] = useState([]);
   const [dataProgram, setDataProgram] = useState([]);
+  const [dataJurnal, setDataJurnal] = useState([
+    { id: 1, judul: 'Sistem Pendukung Keputusan Investasi', penulis: 'John Doe', abstrak: 'Lorem ipsum dolor sit amet...', tahun: '2023', kategori: 'Pelatihan', url: '#', citation: 0, version: 1 },
+    { id: 2, judul: 'Metode Machine Learning untuk Analisis Data', penulis: 'Jane Smith', abstrak: 'Penelitian tentang penerapan ML...', tahun: '2023', kategori: 'Teknologi', url: '#', citation: 0, version: 1 }
+  ]);
 
   // --- HANDLE LOADING STATE ---
   if (!currentUser) {
@@ -48,6 +52,7 @@ const Dashboard = () => {
     else if (activeTab === 'sertifikat') data = dataSertifikat;
     else if (activeTab === 'kurikulum') data = dataKurikulum;
     else if (activeTab === 'program') data = dataProgram;
+    else if (activeTab === 'jurnal') data = dataJurnal;
 
     return data.filter(i => 
       (i.judul || i.nama || "").toLowerCase().includes(searchTerm.toLowerCase())
@@ -79,6 +84,7 @@ const Dashboard = () => {
       if (activeTab === 'sertifikat') setDataSertifikat(dataSertifikat.filter(i => i.id !== id));
       if (activeTab === 'kurikulum') setDataKurikulum(dataKurikulum.filter(i => i.id !== id));
       if (activeTab === 'program') setDataProgram(dataProgram.filter(i => i.id !== id));
+      if (activeTab === 'jurnal') setDataJurnal(dataJurnal.filter(i => i.id !== id));
     }
   };
 
@@ -86,12 +92,13 @@ const Dashboard = () => {
     const newData = { 
       ...formData, 
       id: Date.now(), 
-      image: imagePreview // Menggunakan preview sebagai string base64 untuk dummy
+      image: imagePreview
     };
     if (activeTab === 'berita') setDataBerita([...dataBerita, newData]);
     if (activeTab === 'sertifikat') setDataSertifikat([...dataSertifikat, newData]);
     if (activeTab === 'kurikulum') setDataKurikulum([...dataKurikulum, newData]);
     if (activeTab === 'program') setDataProgram([...dataProgram, newData]);
+    if (activeTab === 'jurnal') setDataJurnal([...dataJurnal, newData]);
     resetFormExtended();
   };
 
@@ -103,6 +110,7 @@ const Dashboard = () => {
     if (activeTab === 'sertifikat') setDataSertifikat(dataSertifikat.map(mapper));
     if (activeTab === 'kurikulum') setDataKurikulum(dataKurikulum.map(mapper));
     if (activeTab === 'program') setDataProgram(dataProgram.map(mapper));
+    if (activeTab === 'jurnal') setDataJurnal(dataJurnal.map(mapper));
     resetFormExtended();
   };
 
@@ -135,12 +143,13 @@ const Dashboard = () => {
           
           {/* Tabs */}
           <div className="flex gap-4 mb-6 border-b dark:border-gray-700 overflow-x-auto">
-            {[
+            {([
               { id: 'berita', label: 'Berita', icon: Newspaper },
               { id: 'sertifikat', label: 'Sertifikat', icon: Award },
               { id: 'kurikulum', label: 'Kurikulum', icon: BookOpen },
-              { id: 'program', label: 'Program', icon: Calendar }
-            ].map((tab) => (
+              { id: 'program', label: 'Program', icon: Calendar },
+              { id: 'jurnal', label: 'Jurnal', icon: BookMarked }
+            ]).map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => { setActiveTab(tab.id); setShowForm(false); }}
@@ -187,30 +196,71 @@ const Dashboard = () => {
                     placeholder="Nama / Judul" 
                     className="w-full p-2 border rounded dark:bg-gray-800 dark:text-white"
                     value={formData.judul || formData.nama || ''}
-                    onChange={(e) => setFormData({...formData, [activeTab === 'berita' ? 'judul' : 'nama']: e.target.value})}
+                    onChange={(e) => setFormData({...formData, [activeTab === 'berita' || activeTab === 'jurnal' ? 'judul' : 'nama']: e.target.value})}
                   />
-                  <input 
-                    type="text" 
-                    placeholder="Info Detail" 
-                    className="w-full p-2 border rounded dark:bg-gray-800 dark:text-white"
-                    value={formData.penulis || formData.tingkat || formData.periode || formData.detail || ''}
-                    onChange={(e) => setFormData({...formData, detail: e.target.value})}
+                  <textarea 
+                    placeholder={activeTab === 'jurnal' ? "Abstrak / Deskripsi" : "Info Detail"} 
+                    className="w-full p-2 border rounded dark:bg-gray-800 dark:text-white h-20 resize-none"
+                    value={activeTab === 'jurnal' ? (formData.abstrak || '') : (formData.penulis || formData.tingkat || formData.periode || formData.detail || '')}
+                    onChange={(e) => setFormData({...formData, [activeTab === 'jurnal' ? 'abstrak' : 'detail']: e.target.value})}
                   />
+                  {activeTab === 'jurnal' && (
+                    <>
+                      <input 
+                        type="text" 
+                        placeholder="Nama Penulis" 
+                        className="w-full p-2 border rounded dark:bg-gray-800 dark:text-white"
+                        value={formData.penulis || ''}
+                        onChange={(e) => setFormData({...formData, penulis: e.target.value})}
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input 
+                          type="text" 
+                          placeholder="Tahun Publikasi" 
+                          className="w-full p-2 border rounded dark:bg-gray-800 dark:text-white"
+                          value={formData.tahun || ''}
+                          onChange={(e) => setFormData({...formData, tahun: e.target.value})}
+                        />
+                        <select 
+                          className="w-full p-2 border rounded dark:bg-gray-800 dark:text-white"
+                          value={formData.kategori || ''}
+                          onChange={(e) => setFormData({...formData, kategori: e.target.value})}
+                        >
+                          <option value="">Pilih Kategori</option>
+                          <option value="Pelatihan">Pelatihan</option>
+                          <option value="Analisis Teknik">Analisis Teknik</option>
+                          <option value="Nutrisi">Nutrisi</option>
+                          <option value="Psikologi">Psikologi</option>
+                          <option value="Kesehatan">Kesehatan</option>
+                          <option value="Teknologi">Teknologi</option>
+                        </select>
+                      </div>
+                      <input 
+                        type="url" 
+                        placeholder="Link Artikel (https://...)" 
+                        className="w-full p-2 border rounded dark:bg-gray-800 dark:text-white"
+                        value={formData.url || ''}
+                        onChange={(e) => setFormData({...formData, url: e.target.value})}
+                      />
+                    </>
+                  )}
                 </div>
-                <div className="space-y-2">
-                  <label className="block text-sm font-medium dark:text-gray-300">Unggah Gambar</label>
-                  <div className="flex items-center gap-4">
-                    <div className="h-20 w-28 border-2 border-dashed rounded flex items-center justify-center overflow-hidden bg-white">
-                      {imagePreview || formData.image ? (
-                        <img src={imagePreview || formData.image} alt="Preview" className="h-full w-full object-cover" />
-                      ) : <ImageIcon className="text-gray-400" />}
+                {activeTab !== 'jurnal' && (
+                  <div className="space-y-2">
+                    <label className="block text-sm font-medium dark:text-gray-300">Unggah Gambar</label>
+                    <div className="flex items-center gap-4">
+                      <div className="h-20 w-28 border-2 border-dashed rounded flex items-center justify-center overflow-hidden bg-white">
+                        {imagePreview || formData.image ? (
+                          <img src={imagePreview || formData.image} alt="Preview" className="h-full w-full object-cover" />
+                        ) : <ImageIcon className="text-gray-400" />}
+                      </div>
+                      <label className="cursor-pointer bg-white px-3 py-1 border rounded text-sm hover:bg-gray-50 dark:text-gray-800">
+                        Pilih File
+                        <input type="file" className="hidden" accept="image/*" onChange={handleImageChange} />
+                      </label>
                     </div>
-                    <label className="cursor-pointer bg-white px-3 py-1 border rounded text-sm hover:bg-gray-50 dark:text-gray-800">
-                      Pilih File
-                      <input type="file" className="hidden" accept="image/*" onChange={handleImageChange} />
-                    </label>
                   </div>
-                </div>
+                )}
               </div>
               <div className="mt-6 flex gap-3">
                 <button onClick={editingId ? handleUpdate : handleCreate} className="bg-red-600 text-white px-6 py-2 rounded flex items-center gap-2 hover:bg-red-700">
@@ -227,22 +277,42 @@ const Dashboard = () => {
               <table className="w-full">
                 <thead className="bg-red-50 dark:bg-gray-700">
                   <tr>
-                    <th className="p-3 text-left w-20">Preview</th>
+                    {activeTab !== 'jurnal' && <th className="p-3 text-left w-20">Preview</th>}
                     <th className="p-3 text-left">Nama / Judul</th>
                     <th className="p-3 text-left">Detail</th>
+                    {activeTab === 'jurnal' && <th className="p-3 text-left">Kategori</th>}
+                    {activeTab === 'jurnal' && <th className="p-3 text-left">Tahun</th>}
+                    {activeTab === 'jurnal' && <th className="p-3 text-left">Status</th>}
                     <th className="p-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y dark:divide-gray-700">
                   {currentData.map((item) => (
                     <tr key={item.id} className="hover:bg-red-50/50 dark:hover:bg-gray-800/50 transition-colors">
-                      <td className="p-3">
-                        <div className="h-10 w-14 bg-gray-200 rounded overflow-hidden flex items-center justify-center">
-                          {item.image ? <img src={item.image} className="h-full w-full object-cover" /> : <ImageIcon size={16} />}
-                        </div>
-                      </td>
+                      {activeTab !== 'jurnal' && (
+                        <td className="p-3">
+                          <div className="h-10 w-14 bg-gray-200 rounded overflow-hidden flex items-center justify-center">
+                            {item.image ? <img src={item.image} className="h-full w-full object-cover" /> : <ImageIcon size={16} />}
+                          </div>
+                        </td>
+                      )}
                       <td className="p-3 font-medium dark:text-white">{item.judul || item.nama}</td>
-                      <td className="p-3 text-sm text-gray-500">{item.penulis || item.tingkat || item.periode || item.detail}</td>
+                      <td className="p-3 text-sm text-gray-500 line-clamp-2">{item.penulis || item.tingkat || item.periode || item.abstrak || item.detail}</td>
+                      {activeTab === 'jurnal' && (
+                        <>
+                          <td className="p-3 text-sm">
+                            <span className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-xs font-medium rounded">
+                              {item.kategori}
+                            </span>
+                          </td>
+                          <td className="p-3 text-sm text-gray-600 dark:text-gray-300 font-medium">{item.tahun}</td>
+                          <td className="p-3 text-sm">
+                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-red-600 dark:text-red-400 font-medium hover:underline">
+                              Baca Lengkap
+                            </a>
+                          </td>
+                        </>
+                      )}
                       <td className="p-3 text-right">
                         <button onClick={() => { setFormData(item); setEditingId(item.id); setShowForm(true); setImagePreview(item.image); }} className="text-red-500 mr-3"><Edit2 size={18}/></button>
                         <button onClick={() => handleDelete(item.id)} className="text-gray-400 hover:text-red-600"><Trash2 size={18}/></button>

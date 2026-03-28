@@ -54,6 +54,7 @@ const PublicHeader = () => {
             </li>
             <li><NavLink to="/services" className={({ isActive }) => isActive ? 'pb-1 border-b-2 border-white' : 'hover:opacity-80'}>PROGRAM</NavLink></li>
             <li><NavLink to="/news" className={({ isActive }) => isActive ? 'pb-1 border-b-2 border-white' : 'hover:opacity-80'}>BERITA</NavLink></li>
+            <li><NavLink to="/jurnal" className={({ isActive }) => isActive ? 'pb-1 border-b-2 border-white' : 'hover:opacity-80'}>JURNAL</NavLink></li>
           </ul>
         </nav>
       </div>
