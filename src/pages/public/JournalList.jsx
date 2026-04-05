@@ -210,12 +210,6 @@ const JournalList = () => {
                         >
                           <FileText size={16} /> Baca Lengkap
                         </a>
-                        <button className="text-blue-600 dark:text-blue-400 text-sm font-medium hover:underline flex items-center gap-1">
-                          <span>Sitasi</span> ({article.citation})
-                        </button>
-                        <span className="text-gray-600 dark:text-gray-400 text-sm flex items-center gap-1">
-                          <FileText size={16} /> {article.version} versi
-                        </span>
                       </div>
                     </div>
                   </Card>

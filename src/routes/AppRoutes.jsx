@@ -72,7 +72,7 @@ const AppRoutes = () => {
           <Route
             path="/dashboard/:userId"
             element={
-              <ProtectedRoute allowedRoles={['Anggota', 'Admin']}>
+              <ProtectedRoute allowedRoles={['Anggota', 'Admin', 'super-admin', 'univ-upt']}>
                 <DashboardLayout />
               </ProtectedRoute>
             }
