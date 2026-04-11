@@ -1,36 +1,78 @@
 // API Service untuk komunikasi dengan backend
-const API_URL = import.meta.env.VITE_API_BASE_URL; // Laravel API (Port 8000)
-const API_V2_URL = import.meta.env.VITE_API_V2_URL; // Node.js API (Port 3000)
+const API_URL = import.meta.env.VITE_API_BASE_URL;
+const API_V2_URL = import.meta.env.VITE_API_V2_URL;
 
-// Store token in localStorage
-const getToken = () => localStorage.getItem('token');
-const setToken = (token) => localStorage.setItem('token', token);
-const clearToken = () => localStorage.removeItem('token');
+// =================== TOKEN MANAGEMENT ===================
+const TOKEN_KEY = 'token';
+const TOKEN_EXPIRY_KEY = 'token_expiry';
 
-// Helper untuk membuat headers
+// Default session: 8 jam
+const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
+
+const getToken = () => {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const expiry = localStorage.getItem(TOKEN_EXPIRY_KEY);
+
+  if (!token) return null;
+
+  // Cek apakah token sudah expired di sisi frontend
+  if (expiry && Date.now() > parseInt(expiry)) {
+    clearToken();
+    return null;
+  }
+
+  return token;
+};
+
+const setToken = (token, expiryMs = SESSION_DURATION_MS) => {
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(TOKEN_EXPIRY_KEY, (Date.now() + expiryMs).toString());
+};
+
+const clearToken = () => {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(TOKEN_EXPIRY_KEY);
+};
+
+// Perpanjang sesi setiap ada aktivitas API yang berhasil
+const refreshTokenExpiry = () => {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) {
+    localStorage.setItem(TOKEN_EXPIRY_KEY, (Date.now() + SESSION_DURATION_MS).toString());
+  }
+};
+
+// Redirect ke halaman login dengan pesan
+const redirectToLogin = (message = 'Sesi Anda telah berakhir. Silakan login kembali.') => {
+  clearToken();
+  // Simpan pesan untuk ditampilkan di halaman login
+  sessionStorage.setItem('auth_message', message);
+  // Redirect ke login — sesuaikan path login project kamu
+  window.location.href = '/login';
+};
+
+export const isAuthenticated = () => !!getToken();
+
+export const getAuthMessage = () => {
+  const msg = sessionStorage.getItem('auth_message');
+  if (msg) sessionStorage.removeItem('auth_message');
+  return msg;
+};
+
+// =================== HEADERS ===================
 const getHeaders = (token = null, isFormData = false) => {
   const headers = {};
-  
-  if (!isFormData) {
-    headers['Content-Type'] = 'application/json';
-  }
-
+  if (!isFormData) headers['Content-Type'] = 'application/json';
   const authToken = token || getToken();
-  if (authToken) {
-    headers['Authorization'] = `Bearer ${authToken}`;
-  }
-  
-  // Add Accept header
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
   headers['Accept'] = 'application/json';
-
   return headers;
 };
 
-// Helper untuk handle response
-const handleResponse = async (response) => {
+// =================== RESPONSE HANDLER ===================
+const handleResponse = async (response, requiresAuth = true) => {
   const contentType = response.headers.get('content-type');
   let data;
-  
   if (contentType && contentType.includes('application/json')) {
     data = await response.json();
   } else {
@@ -38,17 +80,29 @@ const handleResponse = async (response) => {
   }
 
   if (!response.ok) {
-    // Handle specific error codes
+    if (response.status === 401) {
+      if (requiresAuth) {
+        // Hanya redirect jika endpoint ini memang butuh auth
+        redirectToLogin('Sesi Anda telah berakhir. Silakan login kembali.');
+        throw new Error('Sesi berakhir. Mengalihkan ke halaman login...');
+      }
+      throw new Error('Autentikasi diperlukan.');
+    }
     if (response.status === 403) {
       throw new Error('Akses ditolak. Anda tidak memiliki izin untuk melakukan tindakan ini.');
     }
-    if (response.status === 401) {
-      clearToken();
-      throw new Error('Sesi Anda telah berakhir. Silakan login kembali.');
+    if (response.status === 422 && typeof data === 'object') {
+      if (data.errors) {
+        const messages = Object.values(data.errors).flat().join(' | ');
+        throw new Error(messages);
+      }
+      throw new Error(data.message || 'Data tidak valid');
     }
-    throw new Error(data.message || data || `HTTP Error: ${response.status}`);
+    throw new Error((typeof data === 'object' && data?.message) || data || `HTTP Error: ${response.status}`);
   }
 
+  // Perpanjang sesi setiap request berhasil
+  refreshTokenExpiry();
   return data;
 };
 
@@ -60,13 +114,8 @@ export const authAPI = {
       headers: getHeaders(null, false),
       body: JSON.stringify({ email, password }),
     });
-    const data = await handleResponse(response);
-    
-    // Store token if login successful
-    if (data.token) {
-      setToken(data.token);
-    }
-    
+    const data = await handleResponse(response, false);
+    if (data.token) setToken(data.token);
     return data;
   },
 
@@ -76,7 +125,7 @@ export const authAPI = {
       headers: getHeaders(null, false),
       body: JSON.stringify(userData),
     });
-    return handleResponse(response);
+    return handleResponse(response, false);
   },
 
   logout: async () => {
@@ -87,69 +136,39 @@ export const authAPI = {
 
 // =================== USER API ===================
 export const userAPI = {
-  // Get all users (admin)
   getAll: async () => {
-    const response = await fetch(`${API_URL}/users/`, {
-      method: 'GET',
-      headers: getHeaders(),
-    });
+    const response = await fetch(`${API_URL}/users/`, { method: 'GET', headers: getHeaders() });
     return handleResponse(response);
   },
-
-  // Create user (admin)
   create: async (userData) => {
     const response = await fetch(`${API_URL}/users`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(userData),
+      method: 'POST', headers: getHeaders(), body: JSON.stringify(userData),
     });
     return handleResponse(response);
   },
-
-  // Update user
   update: async (userId, userData) => {
     const formData = new FormData();
-    Object.keys(userData).forEach(key => {
-      formData.append(key, userData[key]);
-    });
-
+    formData.append('_method', 'PATCH');
+    Object.keys(userData).forEach(key => { if (userData[key] != null) formData.append(key, userData[key]); });
     const response = await fetch(`${API_URL}/users/${userId}`, {
-      method: 'PATCH',
-      headers: getHeaders(null, true),
-      body: formData,
+      method: 'POST', headers: getHeaders(null, true), body: formData,
     });
     return handleResponse(response);
   },
-
-  // Delete user (admin)
   delete: async (userId) => {
-    const response = await fetch(`${API_URL}/users/${userId}`, {
-      method: 'DELETE',
-      headers: getHeaders(),
-    });
+    const response = await fetch(`${API_URL}/users/${userId}`, { method: 'DELETE', headers: getHeaders() });
     return handleResponse(response);
   },
-
-  // Get current user data
   getCurrentUser: async () => {
-    const response = await fetch(`${API_URL}/user-data`, {
-      method: 'GET',
-      headers: getHeaders(),
-    });
+    const response = await fetch(`${API_URL}/user-data`, { method: 'GET', headers: getHeaders() });
     return handleResponse(response);
   },
-
-  // Update current user
   updateProfile: async (userId, userData) => {
     const formData = new FormData();
-    Object.keys(userData).forEach(key => {
-      formData.append(key, userData[key]);
-    });
-
+    formData.append('_method', 'PATCH');
+    Object.keys(userData).forEach(key => { if (userData[key] != null) formData.append(key, userData[key]); });
     const response = await fetch(`${API_URL}/users/${userId}`, {
-      method: 'PATCH',
-      headers: getHeaders(null, true),
-      body: formData,
+      method: 'POST', headers: getHeaders(null, true), body: formData,
     });
     return handleResponse(response);
   },
@@ -157,143 +176,60 @@ export const userAPI = {
 
 // =================== NEWS API ===================
 export const newsAPI = {
-  // Get all news
+  // Public endpoint — requiresAuth: false supaya 401 tidak redirect login
   getAll: async () => {
-    const response = await fetch(`${API_URL}/news`, {
-      method: 'GET',
-      headers: getHeaders(),
-    });
-    return handleResponse(response);
+    const response = await fetch(`${API_URL}/news`, { method: 'GET', headers: getHeaders() });
+    return handleResponse(response, false);
   },
-
-  // Create news (admin)
-  create: async (newsData) => {
-    const formData = new FormData();
-    Object.keys(newsData).forEach(key => {
-      if (newsData[key] !== null && newsData[key] !== undefined) {
-        formData.append(key, newsData[key]);
-      }
-    });
-
+  create: async (formData) => {
     const response = await fetch(`${API_URL}/create-news`, {
-      method: 'POST',
-      headers: getHeaders(null, true),
-      body: formData,
+      method: 'POST', headers: getHeaders(null, true), body: formData,
     });
     return handleResponse(response);
   },
-
-  // Update news (admin) - VERSI LENGKAP dengan debugging
-  update: async (slug, newsData) => {
-    console.log('=== NEWS UPDATE DEBUG ===');
-    console.log('Slug:', slug);
-    console.log('News Data:', newsData);
-    console.log('Token:', getToken() ? 'Token exists' : 'No token');
-    
-    const formData = new FormData();
-    
-    // Append all data fields
-    Object.keys(newsData).forEach(key => {
-      if (newsData[key] !== null && newsData[key] !== undefined) {
-        formData.append(key, newsData[key]);
-        console.log(`Appended: ${key} =`, newsData[key]);
-      }
-    });
-    
-    // Laravel workaround: Add _method for PATCH
+  update: async (slug, formData) => {
     formData.append('_method', 'PATCH');
-    console.log('_method: PATCH appended');
-
-    const headers = getHeaders(null, true);
-    console.log('Headers:', headers);
-    
-    const url = `${API_URL}/update-news/${slug}`;
-    console.log('Request URL:', url);
-
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: headers,
-        body: formData,
-      });
-      
-      console.log('Response Status:', response.status);
-      console.log('Response Status Text:', response.statusText);
-      
-      return await handleResponse(response);
-    } catch (error) {
-      console.error('Update Error:', error);
-      throw error;
-    }
+    const response = await fetch(`${API_URL}/update-news/${slug}`, {
+      method: 'POST', headers: getHeaders(null, true), body: formData,
+    });
+    return handleResponse(response);
   },
-
-  // Delete news
   delete: async (slug) => {
-    const response = await fetch(`${API_URL}/delete-news/${slug}`, {
-      method: 'DELETE',
-      headers: getHeaders(),
-    });
+    const response = await fetch(`${API_URL}/delete-news/${slug}`, { method: 'DELETE', headers: getHeaders() });
     return handleResponse(response);
   },
-
-  // Get news by slug
   getBySlug: async (slug) => {
-    const response = await fetch(`${API_URL}/news/${slug}`, {
-      method: 'GET',
-    });
-    return handleResponse(response);
+    const response = await fetch(`${API_URL}/news/${slug}`, { method: 'GET' });
+    return handleResponse(response, false);
   },
 };
 
 // =================== CERTIFICATE API ===================
 export const certificateAPI = {
-  // Get all certificates
   getAll: async () => {
-    const response = await fetch(`${API_URL}/certificate`, {
-      method: 'GET',
-    });
-    return handleResponse(response);
+    const response = await fetch(`${API_URL}/sertifikasi`, { method: 'GET' });
+    return handleResponse(response, false); // public
   },
-
-  // Create certificate (admin)
-  create: async (certData) => {
-    const formData = new FormData();
-    Object.keys(certData).forEach(key => {
-      if (key !== 'certificate_file') {
-        formData.append(key, certData[key]);
-      } else {
-        formData.append('sertificate_file', certData[key]);
-      }
-    });
-
+  getBySlug: async (slug) => {
+    const response = await fetch(`${API_URL}/sertifikasi/${slug}`, { method: 'GET' });
+    return handleResponse(response, false);
+  },
+  create: async (formData) => {
     const response = await fetch(`${API_URL}/create-sertifikasi`, {
-      method: 'POST',
-      headers: getHeaders(null, true),
-      body: formData,
+      method: 'POST', headers: getHeaders(null, true), body: formData,
     });
     return handleResponse(response);
   },
-
-  // Update certificate
-  update: async (certId, certData) => {
-    const formData = new FormData();
-    Object.keys(certData).forEach(key => {
-      formData.append(key, certData[key]);
-    });
-
-    const response = await fetch(`${API_URL}/certificate/${certId}`, {
-      method: 'PUT',
-      headers: getHeaders(null, true),
-      body: formData,
+  update: async (slug, formData) => {
+    formData.append('_method', 'PATCH');
+    const response = await fetch(`${API_URL}/update-sertifikasi/${slug}`, {
+      method: 'POST', headers: getHeaders(null, true), body: formData,
     });
     return handleResponse(response);
   },
-
-  // Delete certificate
-  delete: async (certId) => {
-    const response = await fetch(`${API_URL}/certificate/${certId}`, {
-      method: 'DELETE',
-      headers: getHeaders(),
+  delete: async (slug) => {
+    const response = await fetch(`${API_URL}/delete-sertifikasi/${slug}`, {
+      method: 'DELETE', headers: getHeaders(),
     });
     return handleResponse(response);
   },
@@ -301,34 +237,21 @@ export const certificateAPI = {
 
 // =================== KURIKULUM API ===================
 export const kurikulumAPI = {
-  // Get all kurikulum
   getAll: async () => {
-    const response = await fetch(`${API_URL}/kurikulum`, {
-      method: 'GET',
-    });
-    return handleResponse(response);
+    const response = await fetch(`${API_URL}/kurikulum`, { method: 'GET' });
+    return handleResponse(response, false); // public
   },
-
-  // Create kurikulum (admin)
   create: async (kurData) => {
     const formData = new FormData();
-    Object.keys(kurData).forEach(key => {
-      formData.append(key, kurData[key]);
-    });
-
+    Object.keys(kurData).forEach(key => formData.append(key, kurData[key]));
     const response = await fetch(`${API_URL}/create-kurikulum`, {
-      method: 'POST',
-      headers: getHeaders(null, true),
-      body: formData,
+      method: 'POST', headers: getHeaders(null, true), body: formData,
     });
     return handleResponse(response);
   },
-
-  // Delete kurikulum
   delete: async (slug) => {
     const response = await fetch(`${API_URL}/delete-kurikulum/${slug}`, {
-      method: 'DELETE',
-      headers: getHeaders(),
+      method: 'DELETE', headers: getHeaders(),
     });
     return handleResponse(response);
   },
@@ -336,25 +259,9 @@ export const kurikulumAPI = {
 
 // =================== GENERIC API CALL ===================
 export const apiCall = async (endpoint, options = {}) => {
-  const {
-    method = 'GET',
-    body = null,
-    isFormData = false,
-  } = options;
-
-  const config = {
-    method,
-    headers: getHeaders(null, isFormData),
-  };
-
-  if (body) {
-    if (!isFormData) {
-      config.body = JSON.stringify(body);
-    } else {
-      config.body = body;
-    }
-  }
-
+  const { method = 'GET', body = null, isFormData = false, requiresAuth = true } = options;
+  const config = { method, headers: getHeaders(null, isFormData) };
+  if (body) config.body = isFormData ? body : JSON.stringify(body);
   const response = await fetch(`${API_URL}${endpoint}`, config);
-  return handleResponse(response);
+  return handleResponse(response, requiresAuth);
 };

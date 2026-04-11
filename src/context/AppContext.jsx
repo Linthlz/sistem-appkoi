@@ -1,4 +1,4 @@
-import React, { useState, createContext, useEffect } from 'react';
+import React, { useState, createContext, useEffect, useCallback } from 'react';
 import { authAPI, userAPI } from '../services/api';
 
 export const AppContext = createContext();
@@ -10,13 +10,17 @@ export const AppProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(null);
   const [allUsers, setAllUsers] = useState([]);
   const [loading, setLoading] = useState(false);
+  // State khusus untuk init check — supaya ProtectedRoute tidak langsung redirect
+  // sebelum kita sempat cek token
+  const [authChecked, setAuthChecked] = useState(false);
 
-  // Check if user is logged in on mount
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (token) {
-      // Try to fetch current user data
       fetchCurrentUser();
+    } else {
+      // Tidak ada token, langsung tandai sudah dicek
+      setAuthChecked(true);
     }
   }, []);
 
@@ -30,23 +34,17 @@ export const AppProvider = ({ children }) => {
     setLoading(true);
     try {
       const response = await authAPI.login(email, password);
-      
       if (response.token) {
         localStorage.setItem('token', response.token);
-        
-        // Set current user data from response
         const userData = response.user || response.data || { email };
-        
-        // Handle role yang mungkin array atau string
         if (userData.role) {
           userData.role = Array.isArray(userData.role) ? userData.role[0] : userData.role;
         }
-        
         setCurrentUser(userData);
         setIsAuthenticated(true);
-        
         return { success: true, role: userData.role || 'user' };
       }
+      return { success: false, message: 'Token tidak diterima dari server.' };
     } catch (error) {
       console.error('Login error:', error);
       return { success: false, message: error.message || 'Email atau password salah!' };
@@ -58,13 +56,46 @@ export const AppProvider = ({ children }) => {
   const fetchCurrentUser = async () => {
     try {
       const userData = await userAPI.getCurrentUser();
-      setCurrentUser(userData);
-      setIsAuthenticated(true);
+      if (userData) {
+        // Normalize role
+        if (userData.role) {
+          userData.role = Array.isArray(userData.role) ? userData.role[0] : userData.role;
+        }
+        setCurrentUser(userData);
+        setIsAuthenticated(true);
+      }
     } catch (error) {
       console.error('Fetch user error:', error);
-      logout();
+
+      // PENTING: Jangan langsung logout saat fetch gagal.
+      // Bisa karena network error sementara, bukan berarti token invalid.
+      // Hanya logout jika token memang tidak ada.
+      const token = localStorage.getItem('token');
+      if (!token) {
+        // Token memang sudah tidak ada
+        setIsAuthenticated(false);
+        setCurrentUser(null);
+      } else {
+        // Token masih ada tapi fetch gagal (mungkin network/server error)
+        // Tetap anggap authenticated dengan data minimal dari token
+        setIsAuthenticated(true);
+        // Coba ambil info minimal dari localStorage jika ada
+        const cachedUser = localStorage.getItem('user_data');
+        if (cachedUser) {
+          try { setCurrentUser(JSON.parse(cachedUser)); } catch {}
+        }
+      }
+    } finally {
+      setAuthChecked(true);
     }
   };
+
+  // Simpan user data ke localStorage setiap kali currentUser berubah
+  useEffect(() => {
+    if (currentUser) {
+      localStorage.setItem('user_data', JSON.stringify(currentUser));
+    }
+  }, [currentUser]);
 
   const registerUser = async (newUser) => {
     setLoading(true);
@@ -72,7 +103,6 @@ export const AppProvider = ({ children }) => {
       const response = await authAPI.register(newUser);
       return { success: true, data: response };
     } catch (error) {
-      console.error('Register error:', error);
       return { success: false, message: error.message };
     } finally {
       setLoading(false);
@@ -97,22 +127,12 @@ export const AppProvider = ({ children }) => {
     setLoading(true);
     try {
       const response = await userAPI.update(userId, userData);
-      
-      // Update local state
-      setAllUsers(prev =>
-        prev.map(user =>
-          user.id === userId ? { ...user, ...response } : user
-        )
-      );
-      
-      // If updating current user
+      setAllUsers(prev => prev.map(u => u.id === userId ? { ...u, ...response } : u));
       if (currentUser?.id === userId) {
         setCurrentUser(prev => ({ ...prev, ...response }));
       }
-      
       return { success: true, data: response };
     } catch (error) {
-      console.error('Update user error:', error);
       return { success: false, message: error.message };
     } finally {
       setLoading(false);
@@ -123,13 +143,9 @@ export const AppProvider = ({ children }) => {
     setLoading(true);
     try {
       await userAPI.delete(userId);
-      
-      // Update local state
-      setAllUsers(prev => prev.filter(user => user.id !== userId));
-      
+      setAllUsers(prev => prev.filter(u => u.id !== userId));
       return { success: true };
     } catch (error) {
-      console.error('Delete user error:', error);
       return { success: false, message: error.message };
     } finally {
       setLoading(false);
@@ -140,29 +156,19 @@ export const AppProvider = ({ children }) => {
     setIsAuthenticated(false);
     setCurrentUser(null);
     localStorage.removeItem('token');
+    localStorage.removeItem('token_expiry');
+    localStorage.removeItem('user_data');
     authAPI.logout();
   };
 
   const value = {
-    // UI state
-    isSidebarOpen,
-    setSidebarOpen,
-    theme,
-    toggleTheme,
-    
-    // Auth state & methods
-    isAuthenticated,
+    isSidebarOpen, setSidebarOpen,
+    theme, toggleTheme,
+    isAuthenticated, authChecked,
     currentUser,
-    login,
-    logout,
-    loading,
-    
-    // Users state & methods
+    login, logout, loading,
     allUsers,
-    registerUser,
-    fetchAllUsers,
-    updateUser,
-    deleteUser,
+    registerUser, fetchAllUsers, updateUser, deleteUser,
   };
 
   return (
