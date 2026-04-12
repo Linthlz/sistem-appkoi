@@ -36,6 +36,7 @@ import SettingsPage from "../pages/dashboard/SettingsPage.jsx";
 import CertificateManagement from "../pages/dashboard/CertificateManagement.jsx";
 import CurriculumManagement from "../pages/dashboard/CurriculumManagement.jsx";
 import ServicesManagement from "../pages/dashboard/ServicesManagement.jsx"; 
+import JournalManagement from "../pages/dashboard/JournalManagement.jsx";
 
 const AppRoutes = () => {
   const location = useLocation();
@@ -83,6 +84,7 @@ const AppRoutes = () => {
             <Route path="news/:id" element={<AnimatedPage><NewsDetailPage /></AnimatedPage>} />
             <Route path="certificates" element={<AnimatedPage><CertificateManagement /></AnimatedPage>} />
             <Route path="curriculums" element={<AnimatedPage><CurriculumManagement /></AnimatedPage>} />
+            <Route path="journals" element={<AnimatedPage><JournalManagement /></AnimatedPage>} />
             <Route path="services" element={<AnimatedPage><ServicesManagement /></AnimatedPage>} />
             <Route path="profile" element={<AnimatedPage><ProfilePage /></AnimatedPage>} />
             <Route path="settings" element={<AnimatedPage><SettingsPage /></AnimatedPage>} />

@@ -112,8 +112,18 @@ export const AppProvider = ({ children }) => {
   const fetchAllUsers = async () => {
     setLoading(true);
     try {
-      const users = await userAPI.getAll();
-      setAllUsers(Array.isArray(users) ? users : users.data || []);
+      const data = await userAPI.getAll();
+      let users = [];
+      if (Array.isArray(data)) {
+        users = data;
+      } else if (data?.Users && Array.isArray(data.Users)) {
+        users = data.Users; // ← response pakai key "Users" (kapital)
+      } else if (data?.data && Array.isArray(data.data)) {
+        users = data.data;
+      } else if (data?.users && Array.isArray(data.users)) {
+        users = data.users;
+      }
+      setAllUsers(users);
       return users;
     } catch (error) {
       console.error('Fetch users error:', error);

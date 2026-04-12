@@ -30,8 +30,6 @@ const PublicHeader = () => {
         
         <div className="flex items-center space-x-6 text-base font-medium text-primary">
           <Link to="/login" className="hover:underline">Masuk</Link>
-          <span className="text-gray-300">|</span>
-          <Link to="/register" className="hover:underline">Registrasi</Link>
         </div>
       </div>
       

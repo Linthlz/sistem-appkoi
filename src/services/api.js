@@ -137,7 +137,7 @@ export const authAPI = {
 // =================== USER API ===================
 export const userAPI = {
   getAll: async () => {
-    const response = await fetch(`${API_URL}/users/`, { method: 'GET', headers: getHeaders() });
+    const response = await fetch(`${API_URL}/users`, { method: 'GET', headers: getHeaders() });
     return handleResponse(response);
   },
   create: async (userData) => {
@@ -147,11 +147,11 @@ export const userAPI = {
     return handleResponse(response);
   },
   update: async (userId, userData) => {
-    const formData = new FormData();
-    formData.append('_method', 'PATCH');
-    Object.keys(userData).forEach(key => { if (userData[key] != null) formData.append(key, userData[key]); });
+    // Backend: PATCH /users/{public_id} — kirim JSON biasa
     const response = await fetch(`${API_URL}/users/${userId}`, {
-      method: 'POST', headers: getHeaders(null, true), body: formData,
+      method: 'PATCH',
+      headers: getHeaders(null, false),
+      body: JSON.stringify(userData),
     });
     return handleResponse(response);
   },
@@ -159,10 +159,7 @@ export const userAPI = {
     const response = await fetch(`${API_URL}/users/${userId}`, { method: 'DELETE', headers: getHeaders() });
     return handleResponse(response);
   },
-  getCurrentUser: async () => {
-    const response = await fetch(`${API_URL}/user-data`, { method: 'GET', headers: getHeaders() });
-    return handleResponse(response);
-  },
+
   updateProfile: async (userId, userData) => {
     const formData = new FormData();
     formData.append('_method', 'PATCH');
@@ -264,4 +261,40 @@ export const apiCall = async (endpoint, options = {}) => {
   if (body) config.body = isFormData ? body : JSON.stringify(body);
   const response = await fetch(`${API_URL}${endpoint}`, config);
   return handleResponse(response, requiresAuth);
+};
+
+// =================== JOURNAL API ===================
+export const journalAPI = {
+  // GET /journal — publik
+  getAll: async () => {
+    const response = await fetch(`${API_URL}/journal`, { method: 'GET' });
+    return handleResponse(response, false);
+  },
+  // GET /journal/{slug}
+  getBySlug: async (slug) => {
+    const response = await fetch(`${API_URL}/journal/${slug}`, { method: 'GET' });
+    return handleResponse(response, false);
+  },
+  // POST /create-journal — admin
+  create: async (formData) => {
+    const response = await fetch(`${API_URL}/create-journal`, {
+      method: 'POST', headers: getHeaders(null, true), body: formData,
+    });
+    return handleResponse(response);
+  },
+  // PATCH /update-journal/{slug} — admin (method spoofing)
+  update: async (slug, formData) => {
+    formData.append('_method', 'PATCH');
+    const response = await fetch(`${API_URL}/update-journal/${slug}`, {
+      method: 'POST', headers: getHeaders(null, true), body: formData,
+    });
+    return handleResponse(response);
+  },
+  // DELETE /delete-journal/{slug} — admin
+  delete: async (slug) => {
+    const response = await fetch(`${API_URL}/delete-journal/${slug}`, {
+      method: 'DELETE', headers: getHeaders(),
+    });
+    return handleResponse(response);
+  },
 };
