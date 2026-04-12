@@ -10,8 +10,9 @@ const Sidebar = ({ isSidebarOpen, setSidebarOpen }) => {
   const userRole = currentUser?.role || 'Anggota';
 
   // --- LOGIC PENYEMBUNYIAN ---
-  // Jika user bukan Admin, jangan tampilkan sidebar (return null)
-  if (userRole !== 'Admin') {
+  // Jika user bukan Admin, super-admin, atau univ-upt, jangan tampilkan sidebar (return null)
+  const adminRoles = ['Admin', 'super-admin', 'univ-upt'];
+  if (!adminRoles.includes(userRole)) {
     return null;
   }
 

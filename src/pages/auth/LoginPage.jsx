@@ -7,7 +7,7 @@ import { ArrowLeft } from 'lucide-react';
 import Card from '@/components/ui/Card';
 
 const LoginPage = () => {
-  const { login, isAuthenticated, currentUser } = useAppContext();
+  const { login, isAuthenticated, currentUser, loading } = useAppContext();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -21,7 +21,7 @@ const LoginPage = () => {
     }
   }, [isAuthenticated, currentUser, navigate]);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -30,10 +30,10 @@ const LoginPage = () => {
       return;
     }
 
-    const result = login(email, password);
+    const result = await login(email, password);
 
     if (!result.success) {
-      setError('Email atau kata sandi salah. Silakan coba lagi.');
+      setError(result.message || 'Email atau kata sandi salah. Silakan coba lagi.');
     }
   };
 
@@ -62,6 +62,7 @@ const LoginPage = () => {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              disabled={loading}
               required
             />
             <Input
@@ -69,11 +70,12 @@ const LoginPage = () => {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              disabled={loading}
               required
             />
 
-            <Button type="submit" className="w-full">
-              Masuk Sekarang
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? 'Sedang Masuk...' : 'Masuk Sekarang'}
             </Button>
           </form>
 
